@@ -966,6 +966,33 @@
     }
     .detail-tag-edit-btn:hover { background: var(--primary); color: #fff; }
 
+    /* 关键词编辑 */
+    .detail-kw-edit-btn {
+      display: inline-flex; align-items: center; gap: 2px; cursor: pointer;
+      font-size: 11px; padding: 1px 7px; border-radius: 10px;
+      background: transparent; color: var(--primary); border: 1px solid var(--primary); transition: all .15s;
+    }
+    .detail-kw-edit-btn:hover { background: var(--primary); color: #fff; }
+    .detail-kw-display { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .kw-tag {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 8px; border-radius: 12px; font-size: 12px;
+      background: #EEF2FF; color: #4F46E5; border: 1px solid #C7D2FE;
+    }
+    .kw-tag .kw-remove {
+      cursor: pointer; font-size: 14px; line-height: 1; opacity: .6; transition: opacity .15s;
+    }
+    .kw-tag .kw-remove:hover { opacity: 1; }
+    .kw-input {
+      width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius);
+      font-size: 13px; outline: none; transition: border-color .15s;
+    }
+    .kw-input:focus { border-color: var(--primary); }
+    .kw-tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; min-height: 24px; }
+    .btn-xs { padding: 3px 10px; font-size: 12px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-xs.btn-primary { background: var(--primary); color: #fff; }
+    .btn-xs.btn-secondary { background: #E5E7EB; color: var(--text); }
+
     /* ===== AI Gen Prompt Tag Parsing ===== */
     .prompt-tag-parse-bar {
       display: flex; align-items: center; gap: 8px; margin: 10px 0 8px;
@@ -2645,7 +2672,26 @@
 
         <!-- Right: Info Panel -->
         <div class="detail-side" style="width:240px;flex-shrink:0;">
-          <div style="font-size:16px;font-weight:600;margin-bottom:16px;" class="detail-item-name">夏周瑶-银甲战斗版</div>
+          <div style="font-size:16px;font-weight:600;margin-bottom:6px;" class="detail-item-name">夏周瑶-银甲战斗版</div>
+
+          <!-- 关键词编辑区域 -->
+          <div class="detail-info-row" id="detail-keywords-row" style="margin-bottom:14px;">
+            <div class="detail-info-label" style="display:flex;align-items:center;justify-content:space-between;">
+              <span>关键词</span>
+              <span class="detail-kw-edit-btn" id="detail-kw-edit-btn" onclick="startEditKeywords()">✏️ 编辑</span>
+            </div>
+            <div class="detail-kw-display" id="detail-kw-display">
+              <span style="color:var(--text-muted);font-size:12px;">暂无关键词</span>
+            </div>
+            <div class="detail-kw-editor" id="detail-kw-editor" style="display:none;">
+              <input type="text" class="kw-input" id="detail-kw-input" placeholder="输入关键词，按回车添加" onkeydown="handleKwInput(event)" />
+              <div class="kw-tag-list" id="detail-kw-tag-list"></div>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button class="btn btn-primary btn-xs" onclick="saveKeywords()">保存</button>
+                <button class="btn btn-secondary btn-xs" onclick="cancelEditKeywords()">取消</button>
+              </div>
+            </div>
+          </div>
 
           <div class="detail-info-row">
             <div class="detail-info-label">素材归属</div>
@@ -4230,9 +4276,105 @@ function refreshDetailTags(item) {
   }
 }
 
+// ===== 关键词编辑 =====
+let currentDetailKeywordsItem = null;
+let editingKeywords = [];
+
+function getKeywords(item) {
+  if (!item) return [];
+  return item.keywords || [];
+}
+
+function refreshDetailKeywords(item) {
+  currentDetailKeywordsItem = item;
+  const display = document.getElementById('detail-kw-display');
+  const editor = document.getElementById('detail-kw-editor');
+  const editBtn = document.getElementById('detail-kw-edit-btn');
+  if (!display) return;
+
+  const keywords = getKeywords(item);
+  if (keywords.length === 0) {
+    display.innerHTML = '<span style="color:var(--text-muted);font-size:12px;">暂无关键词</span>';
+  } else {
+    display.innerHTML = keywords.map(k =>
+      `<span class="kw-tag">${k}</span>`
+    ).join('');
+  }
+  // 隐藏编辑器
+  if (editor) editor.style.display = 'none';
+  if (display) display.style.display = '';
+  if (editBtn) editBtn.style.display = '';
+  editingKeywords = [...keywords];
+}
+
+function startEditKeywords() {
+  const display = document.getElementById('detail-kw-display');
+  const editor = document.getElementById('detail-kw-editor');
+  const editBtn = document.getElementById('detail-kw-edit-btn');
+  if (display) display.style.display = 'none';
+  if (editor) editor.style.display = '';
+  if (editBtn) editBtn.style.display = 'none';
+  document.getElementById('detail-kw-input').value = '';
+  renderKwTagList();
+}
+
+function cancelEditKeywords() {
+  const display = document.getElementById('detail-kw-display');
+  const editor = document.getElementById('detail-kw-editor');
+  const editBtn = document.getElementById('detail-kw-edit-btn');
+  if (display) display.style.display = '';
+  if (editor) editor.style.display = 'none';
+  if (editBtn) editBtn.style.display = '';
+  editingKeywords = getKeywords(currentDetailKeywordsItem);
+  refreshDetailKeywords(currentDetailKeywordsItem);
+}
+
+function handleKwInput(event) {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const input = document.getElementById('detail-kw-input');
+  const val = input.value.trim();
+  if (!val) return;
+  if (editingKeywords.includes(val)) { showToast('该关键词已存在', 'warning'); return; }
+  editingKeywords.push(val);
+  input.value = '';
+  renderKwTagList();
+}
+
+function removeKeyword(idx) {
+  editingKeywords.splice(idx, 1);
+  renderKwTagList();
+}
+
+function renderKwTagList() {
+  const container = document.getElementById('detail-kw-tag-list');
+  if (!container) return;
+  if (editingKeywords.length === 0) {
+    container.innerHTML = '<span style="color:var(--text-muted);font-size:12px;">暂无关键词，请在上方输入</span>';
+  } else {
+    container.innerHTML = editingKeywords.map((k, i) =>
+      `<span class="kw-tag">${k}<span class="kw-remove" onclick="removeKeyword(${i})">×</span></span>`
+    ).join('');
+  }
+}
+
+function saveKeywords() {
+  if (!currentDetailKeywordsItem) return;
+  currentDetailKeywordsItem.keywords = [...editingKeywords];
+  // 同步更新数据源
+  if (currentDetailKeywordsItem._gridId && currentDetailKeywordsItem._idx !== undefined) {
+    const arr = getGridData(currentDetailKeywordsItem._gridId);
+    if (arr && arr[currentDetailKeywordsItem._idx]) {
+      arr[currentDetailKeywordsItem._idx].keywords = [...editingKeywords];
+    }
+  }
+  refreshDetailKeywords(currentDetailKeywordsItem);
+  showToast('关键词已保存', 'success');
+}
+
 // ===== Render Image Grid =====
 const roleItems = [
-  { id:'role-001', name:'夏周瑶-银甲战斗版', project:'GMHS.25', type:'ai', tag:'female-lead', tagLabel:'女主角', useCount:24, emoji:'🧍‍♀️', thumbBg:'linear-gradient(180deg, #a8b8d8 0%, #3a3a5c 40%, #c9a8a0 70%, #1a1a30 100%)', costume:'夏周瑶-银甲战斗版', view:'main' },
+  { id:'role-001', name:'夏周瑶-银甲战斗版', project:'GMHS.25', type:'ai', tag:'female-lead', tagLabel:'女主角', useCount:24, emoji:'🧍‍♀️', thumbBg:'linear-gradient(180deg, #a8b8d8 0%, #3a3a5c 40%, #c9a8a0 70%, #1a1a30 100%)', costume:'夏周瑶-银甲战斗版', view:'main', keywords:['银甲','战斗装','长发高束','青年女性','全身','女主角'] },
   { id:'role-001a', name:'夏周瑶-银甲战斗版（三视图-左）', project:'GMHS.25', type:'ai', tag:'female-lead', tagLabel:'女主角', useCount:12, emoji:'🧍‍♀️↩️', thumbBg:'linear-gradient(180deg, #b8c8e8 0%, #4a5a7c 40%, #d9b8b0 70%, #2a2a40 100%)', costume:'夏周瑶-银甲战斗版', view:'triple-left' },
   { id:'role-001b', name:'夏周瑶-银甲战斗版（三视图-正）', project:'GMHS.25', type:'ai', tag:'female-lead', tagLabel:'女主角', useCount:12, emoji:'🧍‍♀️', thumbBg:'linear-gradient(180deg, #c8d8f8 0%, #5a6a8c 40%, #e9c8c0 70%, #3a3a50 100%)', costume:'夏周瑶-银甲战斗版', view:'triple-front' },
   { id:'role-001c', name:'夏周瑶-银甲战斗版（三视图-右）', project:'GMHS.25', type:'ai', tag:'female-lead', tagLabel:'女主角', useCount:12, emoji:'🧍‍♀️↪️', thumbBg:'linear-gradient(180deg, #d8e8f8 0%, #6a7a9c 40%, #f9d8d0 70%, #4a4a60 100%)', costume:'夏周瑶-银甲战斗版', view:'triple-right' },
@@ -4434,6 +4576,7 @@ function openTrashDetail(item) {
       `<span class="card-tag" style="background:rgba(245,158,11,.15);color:#F59E0B;">⏱ ${item.deletedDate}删除</span>` +
       `<span class="detail-tag-edit-btn" onclick="editTags('${item._gridId}', ${item._idx})">🏷️ 编辑标签</span>`;
     modal.querySelector('.detail-main-preview').innerHTML = `<span style="font-size:80px;">${item.emoji || '🧍‍♀️'}</span>`;
+    refreshDetailKeywords(item);
   }
   openModal('detail-modal');
 }
@@ -4558,6 +4701,7 @@ function openDetailModal(item) {
     modal.querySelector('.detail-item-project').textContent = item.project || 'GMHS.25';
     modal.querySelector('.detail-item-usage .count-num').textContent = item.useCount || '0';
     refreshDetailTags(item);
+    refreshDetailKeywords(item);
     modal.querySelector('.detail-main-preview').innerHTML = `<span style="font-size:80px;">${item.emoji || '🧍‍♀️'}</span>`;
   }
   openModal('detail-modal');
