@@ -4454,7 +4454,7 @@ function renderItems(items, containerId) {
     const id = item.id || (containerId + '-' + idx);
     const fav = favs.has(id);
     return `
-    <div class="image-card" data-item-id="${id}" data-costume="${(item.costume||'').replace(/"/g, '&quot;')}" data-view="${item.view||''}" onclick="if(batchType){toggleCardSelect(this,this.querySelector('.batch-checkbox'))}else{openDetailByRef('${id}')}">
+    <div class="image-card" data-item-id="${id}" data-costume="${(item.costume||'').replace(/"/g, '&quot;')}" data-view="${item.view||''}" onclick="if(batchType){toggleCardSelect(this,this.querySelector('.batch-checkbox'))}else{openDetailByRef('${containerId}', ${idx})}">
       <input type="checkbox" class="batch-checkbox" onclick="event.stopPropagation();toggleCardSelect(this.closest('.image-card'),this)" />
       <div class="card-thumb-placeholder" style="background:${item.thumbBg || 'linear-gradient(135deg, #667eea33, #764ba233)'};">${item.emoji}</div>
       <div class="card-actions">
