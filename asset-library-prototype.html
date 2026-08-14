@@ -959,13 +959,13 @@
     .tag-edit-section-label { font-size: 13px; font-weight: 500; margin-bottom: 10px; color: var(--text); }
     .tag-edit-hint { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
     /* 快捷标签 */
-    .quick-tags-area { max-height: 320px; overflow-y: auto; }
-    .quick-tag-group { margin-bottom: 10px; }
-    .quick-tag-group-label { font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: flex; align-items: center; gap: 4px; }
+    .quick-tags-area { max-height: 340px; overflow-y: auto; }
+    .quick-tag-group { margin-bottom: 12px; }
+    .quick-tag-group-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; font-weight: 600; }
     .quick-tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
     .quick-tag-item {
-      display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 12px;
-      font-size: 12px; background: #F3F4F6; color: var(--text); border: 1px solid transparent;
+      display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 14px;
+      font-size: 12px; background: #F3F4F6; color: var(--text); border: 1px solid var(--border);
       cursor: pointer; transition: all .15s; user-select: none;
     }
     .quick-tag-item:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
@@ -3677,7 +3677,7 @@
 
 <!-- Modal: 标签编辑（资产库手动增加/修改标签） -->
 <div class="modal-overlay" id="tag-edit-modal">
-  <div class="modal" style="max-width:420px;">
+  <div class="modal" style="max-width:520px;">
     <div class="modal-header">
       <span class="modal-title">编辑标签</span>
       <span class="modal-close" onclick="closeModal('tag-edit-modal')">×</span>
@@ -4289,6 +4289,33 @@ function toggleQuickTag(tag) {
   renderQuickTags(tags);
 }
 
+// ===== 批量编辑标签 - 快捷标签 =====
+function renderBatchQuickTags() {
+  const container = document.getElementById('batch-quick-tags-area');
+  if (!container) return;
+  container.innerHTML = quickTagGroups.map(g => {
+    const tagHtml = g.tags.map(t => {
+      const isActive = batchTagsToAdd.includes(t);
+      return `<span class="quick-tag-item ${isActive ? 'active' : ''}" onclick="toggleBatchQuickTag('${t.replace(/'/g, "\\'")}')">${t}</span>`;
+    }).join('');
+    return `<div class="quick-tag-group">
+      <div class="quick-tag-group-label">${g.label}</div>
+      <div class="quick-tag-list">${tagHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleBatchQuickTag(tag) {
+  if (batchTagMode !== 'add') return;
+  if (batchTagsToAdd.includes(tag)) {
+    batchTagsToAdd = batchTagsToAdd.filter(t => t !== tag);
+  } else {
+    batchTagsToAdd.push(tag);
+  }
+  renderBatchTagsList();
+  renderBatchQuickTags();
+}
+
 function addCustomTag() {
   if (!currentTagEditTarget) return;
   const input = document.getElementById('tag-edit-input');
@@ -4670,6 +4697,7 @@ function openBatchTagEditModal() {
   document.getElementById('batch-tags-input').value = '';
   document.getElementById('batch-tags-remove-input').value = '';
   switchBatchTagMode('add');
+  renderBatchQuickTags();
   openModal('batch-tags-modal');
 }
 
@@ -4697,6 +4725,7 @@ function addBatchTag() {
   if (batchTagsToAdd.includes(val)) { showToast('该标签已存在', 'warning'); return; }
   batchTagsToAdd.push(val); input.value = '';
   renderBatchTagsList();
+  renderBatchQuickTags();
 }
 
 function addBatchRemoveTag() {
@@ -4712,6 +4741,7 @@ function removeBatchTag(idx, type) {
   if (type === 'add') batchTagsToAdd.splice(idx, 1);
   else batchTagsToRemove.splice(idx, 1);
   renderBatchTagsList();
+  if (type === 'add') renderBatchQuickTags();
 }
 
 function renderBatchTagsList() {
@@ -5774,7 +5804,7 @@ function updateStoryboardRefCount(){
 
 <!-- Modal: 批量编辑标签 -->
 <div class="modal-overlay" id="batch-tags-modal">
-  <div class="modal" style="max-width:480px;">
+  <div class="modal" style="max-width:520px;">
     <div class="modal-header">
       <span class="modal-title">批量编辑标签</span>
       <span class="modal-close" onclick="closeModal('batch-tags-modal')">×</span>
@@ -5789,6 +5819,11 @@ function updateStoryboardRefCount(){
       </div>
       <div class="detail-info-row" id="batch-tags-add-section">
         <div class="detail-info-label">添加标签</div>
+        <!-- 快捷标签（批量添加） -->
+        <div class="batch-quick-tags-wrap" id="batch-quick-tags-wrap">
+          <div class="tag-edit-section-label" style="margin-bottom:8px;">快捷标签</div>
+          <div class="quick-tags-area" id="batch-quick-tags-area"></div>
+        </div>
         <div class="tag-edit-add-row">
           <input type="text" class="tag-edit-add-input" id="batch-tags-input" placeholder="输入标签，回车添加..." onkeydown="if(event.key==='Enter'){event.preventDefault();addBatchTag()}">
           <button class="btn btn-primary btn-sm" onclick="addBatchTag()">+ 添加</button>
