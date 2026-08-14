@@ -132,7 +132,7 @@
     .tag-dropdown-panel {
       display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 200;
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      box-shadow: var(--shadow-md); min-width: 200px; max-height: 260px; overflow-y: auto;
+      box-shadow: var(--shadow-md); min-width: 220px; max-height: 360px; overflow-y: auto;
     }
     .tag-dropdown-panel.open { display: block; }
     .tag-dropdown-option {
@@ -4590,13 +4590,8 @@ function renderGrid() {
 function applyCreativeFilters() {
   var favChecked = document.getElementById('fav-check')?.checked || false;
   var searchTerm = (document.getElementById('search-input')?.value || '').toLowerCase();
-  // 获取多选标签筛选条件（AND 逻辑）
-  var tagFilterEl = document.getElementById('role-name-filter');
-  var selectedTagFilters = [];
-  if (tagFilterEl) {
-    var dt = tagFilterEl.getAttribute('data-tags');
-    if (dt) selectedTagFilters = dt.split(',').filter(function(t){ return t; });
-  }
+  // 获取多选标签筛选条件（AND 逻辑）——从全局变量读取，所有页面统一
+  var selectedTagFilters = window.selectedTagFilters || new Set();
   var gridIds = ['role-grid','scene-grid','prop-grid','general-grid'];
   gridIds.forEach(function(gid) {
     var grid = document.getElementById(gid); if (!grid) return;
@@ -4609,7 +4604,7 @@ function applyCreativeFilters() {
         show = show && name.includes(searchTerm);
       }
       // 多标签联合筛选（AND 逻辑：卡片必须包含所有选中的标签）
-      if (show && selectedTagFilters.length > 0) {
+      if (show && selectedTagFilters.size > 0) {
         var cardTags = [];
         card.querySelectorAll('.card-tag').forEach(function(tagEl) {
           cardTags.push(tagEl.textContent.trim());
@@ -5591,12 +5586,18 @@ function confirmDeleteProject() {
   renderProjects();
 }
 
-// ===== 自定义标签下拉（固定高度+滚动+搜索） =====
+// ===== 自定义标签下拉（快捷标签分类展示 + 多标签联合查询 AND） =====
 function initTagDropdowns() {
   document.querySelectorAll('select').forEach(sel => {
     const firstOpt = sel.querySelector('option');
     if (!firstOpt || !firstOpt.textContent.includes('全部标签')) return;
-    if (sel.dataset.tagDropdown === '1') return;
+    // 强制重建：若已存在旧版静态面板，先删除再重新生成最新版
+    if (sel.dataset.tagDropdown === '1') {
+      var oldPanel = sel.nextElementSibling;
+      if (oldPanel && oldPanel.classList && oldPanel.classList.contains('tag-dropdown')) {
+        oldPanel.remove();
+      }
+    }
     sel.dataset.tagDropdown = '1';
 
     const options = Array.from(sel.querySelectorAll('option')).map(o => ({
@@ -5678,7 +5679,9 @@ function initTagDropdowns() {
           const vals = Array.from(selectedTags);
           sel.value = vals.join(',');
           sel.setAttribute('data-tags', vals.join(','));
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          // 同步到全局变量 + 直接触发多标签联合查询
+          window.selectedTagFilters = new Set(selectedTags);
+          if (typeof applyCreativeFilters === 'function') applyCreativeFilters();
         });
         panel.appendChild(item);
       });
@@ -5697,7 +5700,8 @@ function initTagDropdowns() {
       updateTriggerDisplay();
       // 重置筛选
       sel.value = '';
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      window.selectedTagFilters = new Set();
+      if (typeof applyCreativeFilters === 'function') applyCreativeFilters();
       closeAllTagDropdowns();
     });
     const btnConfirm = document.createElement('button');
