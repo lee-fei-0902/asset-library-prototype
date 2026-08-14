@@ -958,6 +958,19 @@
     .tag-edit-empty { font-size: 13px; color: var(--text-muted); padding: 8px 0; }
     .tag-edit-section-label { font-size: 13px; font-weight: 500; margin-bottom: 10px; color: var(--text); }
     .tag-edit-hint { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+    /* 快捷标签 */
+    .quick-tags-area { max-height: 320px; overflow-y: auto; }
+    .quick-tag-group { margin-bottom: 10px; }
+    .quick-tag-group-label { font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: flex; align-items: center; gap: 4px; }
+    .quick-tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .quick-tag-item {
+      display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 12px;
+      font-size: 12px; background: #F3F4F6; color: var(--text); border: 1px solid transparent;
+      cursor: pointer; transition: all .15s; user-select: none;
+    }
+    .quick-tag-item:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+    .quick-tag-item.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
     /* 详情弹窗标签可编辑入口 */
     .detail-tag-edit-btn {
       display: inline-flex; align-items: center; gap: 3px; cursor: pointer;
@@ -3671,13 +3684,18 @@
     </div>
     <div class="modal-body">
       <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">素材：<span id="tag-edit-item-name" style="color:var(--text);font-weight:500;"></span></div>
-      <div class="tag-edit-section-label">当前标签</div>
+
+      <!-- 快捷标签 -->
+      <div class="tag-edit-section-label">快捷标签</div>
+      <div class="quick-tags-area" id="quick-tags-area"></div>
+
+      <div class="tag-edit-section-label" style="margin-top:16px;">当前标签</div>
       <div class="tag-edit-chips" id="tag-edit-chips"></div>
       <div class="tag-edit-add-row">
         <input type="text" class="tag-edit-add-input" id="tag-edit-input" placeholder="输入新标签，回车添加..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomTag()}">
         <button class="btn btn-primary btn-sm" onclick="addCustomTag()">+ 添加</button>
       </div>
-      <div class="tag-edit-hint">点击标签右侧 × 可删除；输入文字后回车或点击「添加」可新增自定义标签</div>
+      <div class="tag-edit-hint">点击标签右侧 × 可删除；输入文字后回车或点击「添加」可新增自定义标签；点击上方快捷标签可快速添加</div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('tag-edit-modal')">取消</button>
@@ -4204,6 +4222,7 @@ function editTags(gridId, idx) {
   document.getElementById('tag-edit-item-name').textContent = item.name;
   document.getElementById('tag-edit-input').value = '';
   renderTagEditChips(getItemTags(item));
+  renderQuickTags(getItemTags(item));
   openModal('tag-edit-modal');
 }
 
@@ -4226,6 +4245,48 @@ function removeCustomTagInline(i) {
   tags.splice(i, 1);
   item.tags = tags;
   renderTagEditChips(tags);
+  renderQuickTags(tags);
+}
+
+// ===== 快捷标签 =====
+const quickTagGroups = [
+  { label: '风格', tags: ['2D风格','3D风格','游戏CG风格','仿真人风格'] },
+  { label: '国籍', tags: ['中国人','外国人','欧美人','拉丁裔','非裔','中东','日韩'] },
+  { label: '人物', tags: ['动物','架空/异世界','狼人','兽人','吸血鬼','魔法少女','魔法师','哨兵向导','机甲','怪物'] },
+  { label: '性别', tags: ['男','女'] },
+  { label: '年代', tags: ['现代','民国','建国初期','80年代','90年代','未来科技感','古代','架空/异世界'] },
+  { label: '年代详情', tags: ['北朝','北宋','大理','回鹘','金制','精绝','栗特','辽制','明朝','南朝','南宋','南诏','秦汉','清制','宋制','隋制','唐制','吐蕃','魏晋','五代','西夏','元制'] },
+  { label: '国别', tags: ['国内','海外'] },
+];
+
+function renderQuickTags(currentTags) {
+  const container = document.getElementById('quick-tags-area');
+  if (!container) return;
+  container.innerHTML = quickTagGroups.map(g => {
+    const tagHtml = g.tags.map(t => {
+      const isActive = currentTags.includes(t);
+      return `<span class="quick-tag-item ${isActive ? 'active' : ''}" onclick="toggleQuickTag('${t.replace(/'/g, "\\'")}')">${t}</span>`;
+    }).join('');
+    return `<div class="quick-tag-group">
+      <div class="quick-tag-group-label">${g.label}</div>
+      <div class="quick-tag-list">${tagHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleQuickTag(tag) {
+  if (!currentTagEditTarget) return;
+  const arr = getGridData(currentTagEditTarget.gridId);
+  const item = arr[currentTagEditTarget.idx];
+  let tags = getItemTags(item);
+  if (tags.includes(tag)) {
+    tags = tags.filter(t => t !== tag);
+  } else {
+    tags.push(tag);
+  }
+  item.tags = tags;
+  renderTagEditChips(tags);
+  renderQuickTags(tags);
 }
 
 function addCustomTag() {
@@ -4241,6 +4302,7 @@ function addCustomTag() {
   item.tags = tags;
   input.value = '';
   renderTagEditChips(tags);
+  renderQuickTags(tags);
 }
 
 function saveTagsFromEdit() {
