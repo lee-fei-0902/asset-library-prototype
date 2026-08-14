@@ -148,6 +148,7 @@
     .tag-dropdown-option.selected { color: var(--primary); font-weight: 500; }
     .tag-dropdown-option.selected .td-checkbox { background: var(--primary); border-color: var(--primary); color: #fff; }
     .tag-dropdown-option.selected .td-checkbox::after { content: '✓'; }
+    .tag-dropdown-group-header { font-size: 11px; color: var(--text-muted); padding: 6px 14px 2px; font-weight: 600; letter-spacing: .03em; background: #f9fafb; border-top: 1px solid var(--border); }
     .tag-dropdown-search {
       width: 100%; height: 30px; padding: 0 10px; border: none; border-bottom: 1px solid var(--border);
       font-size: 12px; outline: none; position: sticky; top: 0; background: var(--surface); z-index: 1;
@@ -4589,6 +4590,13 @@ function renderGrid() {
 function applyCreativeFilters() {
   var favChecked = document.getElementById('fav-check')?.checked || false;
   var searchTerm = (document.getElementById('search-input')?.value || '').toLowerCase();
+  // 获取多选标签筛选条件（AND 逻辑）
+  var tagFilterEl = document.getElementById('role-name-filter');
+  var selectedTagFilters = [];
+  if (tagFilterEl) {
+    var dt = tagFilterEl.getAttribute('data-tags');
+    if (dt) selectedTagFilters = dt.split(',').filter(function(t){ return t; });
+  }
   var gridIds = ['role-grid','scene-grid','prop-grid','general-grid'];
   gridIds.forEach(function(gid) {
     var grid = document.getElementById(gid); if (!grid) return;
@@ -4599,6 +4607,16 @@ function applyCreativeFilters() {
       if (show && searchTerm) {
         var name = (card.querySelector('.card-name')?.textContent || '').toLowerCase();
         show = show && name.includes(searchTerm);
+      }
+      // 多标签联合筛选（AND 逻辑：卡片必须包含所有选中的标签）
+      if (show && selectedTagFilters.length > 0) {
+        var cardTags = [];
+        card.querySelectorAll('.card-tag').forEach(function(tagEl) {
+          cardTags.push(tagEl.textContent.trim());
+        });
+        selectedTagFilters.forEach(function(filterTag) {
+          show = show && cardTags.indexOf(filterTag) !== -1;
+        });
       }
       card.style.display = show ? '' : 'none';
     });
@@ -5612,25 +5630,58 @@ function initTagDropdowns() {
       });
     });
 
-    // 选项（多选）
+    // 标签分类映射
+    const tagGroupMap = {
+      '男主角':'角色性别','女主角':'角色性别','配角':'角色性别',
+      '总裁':'角色身份','帝王':'角色身份','将军':'角色身份','仙侠':'角色身份','学生':'角色身份','医者':'角色身份',
+      '正装':'服饰','战斗装':'服饰','日常装':'服饰','古装':'服饰','婚服':'服饰','职业装':'服饰',
+      '长发':'外貌特征','短发':'外貌特征','中式':'外貌特征','西式':'外貌特征','青年':'外貌特征','中年':'外貌特征','老年':'外貌特征',
+      '室内':'场景','室外':'场景','宫殿':'场景','现代都市':'场景','自然景观':'场景','夜景':'场景','古风场景':'场景',
+      '冷兵器':'道具','首饰':'道具','交通工具':'道具','信物':'道具','生活道具':'道具',
+      '冷峻风':'气质风格','温柔风':'气质风格','霸气风':'气质风格','忧郁风':'气质风格','活泼风':'气质风格',
+      '特写':'镜头构图','全身':'镜头构图','半身':'镜头构图',
+    };
+
+    // 按分类分组选项
+    const grouped = {};
     options.forEach(opt => {
-      if (opt.value === '') return; // 跳过"全部标签"占位
-      const item = document.createElement('div');
-      item.className = 'tag-dropdown-option';
-      item.innerHTML = `<span class="td-checkbox"></span><span>${opt.text}</span>`;
-      item.dataset.value = opt.value;
-      item.addEventListener('click', e => {
-        e.stopPropagation();
-        if (selectedTags.has(opt.value)) {
-          selectedTags.delete(opt.value);
-          item.classList.remove('selected');
-        } else {
-          selectedTags.add(opt.value);
-          item.classList.add('selected');
-        }
-        updateTriggerDisplay();
+      if (opt.value === '') return;
+      const group = tagGroupMap[opt.value] || '其他';
+      if (!grouped[group]) grouped[group] = [];
+      grouped[group].push(opt);
+    });
+    const groupOrder = ['角色性别','角色身份','服饰','外貌特征','场景','道具','气质风格','镜头构图','其他'];
+
+    // 选项（按分类分组）
+    groupOrder.forEach(gName => {
+      if (!grouped[gName]) return;
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'tag-dropdown-group-header';
+      groupHeader.textContent = gName;
+      panel.appendChild(groupHeader);
+      grouped[gName].forEach(opt => {
+        const item = document.createElement('div');
+        item.className = 'tag-dropdown-option';
+        item.innerHTML = `<span class="td-checkbox"></span><span>${opt.text}</span>`;
+        item.dataset.value = opt.value;
+        item.addEventListener('click', e => {
+          e.stopPropagation();
+          if (selectedTags.has(opt.value)) {
+            selectedTags.delete(opt.value);
+            item.classList.remove('selected');
+          } else {
+            selectedTags.add(opt.value);
+            item.classList.add('selected');
+          }
+          updateTriggerDisplay();
+          // 实时触发筛选（无需点击确定）
+          const vals = Array.from(selectedTags);
+          sel.value = vals.join(',');
+          sel.setAttribute('data-tags', vals.join(','));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        panel.appendChild(item);
       });
-      panel.appendChild(item);
     });
 
     // 底部操作栏
